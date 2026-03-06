@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSVify</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface-2: #22263a;
+      --border: #2e3248;
+      --accent: #6c63ff;
+      --accent-hover: #5a52e0;
+      --text: #e4e6f0;
+      --text-muted: #7b7f9e;
+      --header-bg: #1e2236;
+      --row-alt: #181b2a;
+      --row-hover: #232741;
+      --success: #4caf82;
+      --radius: 10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    .header-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Drop zone ── */
+    #dropzone {
+      margin: 48px auto;
+      width: 100%;
+      max-width: 560px;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 52px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: var(--surface);
+    }
+
+    #dropzone:hover,
+    #dropzone.drag-over {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    #dropzone svg {
+      margin-bottom: 16px;
+      color: var(--text-muted);
+    }
+
+    #dropzone h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    #dropzone p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 22px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn:hover {
+      background: var(--accent-hover);
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    /* ── Toolbar ── */
+    #toolbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 57px;
+      z-index: 90;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .file-badge {
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .file-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .stats {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #search {
+      padding: 7px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+      width: 200px;
+      transition: border-color 0.15s;
+    }
+
+    #search:focus {
+      border-color: var(--accent);
+    }
+
+    #search::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-ghost {
+      padding: 7px 14px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: var(--text-muted);
+    }
+
+    /* ── Table container ── */
+    #table-container {
+      display: none;
+      flex: 1;
+      overflow: auto;
+      padding: 24px;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Fixed bottom scrollbar ── */
+    #bottom-scrollbar {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 80;
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 0 24px;
+    }
+
+    /* Push page content up so it's not hidden behind the fixed bar */
+    body.has-scrollbar {
+      padding-bottom: 28px;
+    }
+
+    #bottom-scrollbar::-webkit-scrollbar { height: 14px; }
+    #bottom-scrollbar::-webkit-scrollbar-track { background: var(--surface-2); border-radius: 7px; }
+    #bottom-scrollbar::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 7px; border: 3px solid var(--surface-2); }
+    #bottom-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text); }
+
+    #scroll-inner {
+      height: 1px;
+    }
+
+    table {
+      width: auto;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    thead th {
+      background: var(--header-bg);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 0;
+      user-select: none;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    thead th:hover {
+      background: var(--surface-2);
+    }
+
+    /* ── Column resize handle ── */
+    .resize-handle {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      cursor: col-resize;
+      z-index: 1;
+      background: transparent;
+      transition: background 0.15s;
+    }
+
+    .resize-handle:hover,
+    .resize-handle.resizing {
+      background: var(--accent);
+    }
+
+    thead th {
+      position: relative;
+    }
+
+    thead th .sort-icon {
+      margin-left: 6px;
+      opacity: 0.35;
+      font-style: normal;
+    }
+
+    thead th.sort-asc .sort-icon,
+    thead th.sort-desc .sort-icon {
+      opacity: 1;
+      color: var(--accent);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+
+    tbody tr:nth-child(even) {
+      background: var(--row-alt);
+    }
+
+    tbody tr:hover {
+      background: var(--row-hover);
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    td {
+      padding: 10px 16px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    td.empty {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .row-num {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-align: right;
+      padding-right: 12px;
+      user-select: none;
+      min-width: 40px;
+    }
+
+    /* ── No results ── */
+    #no-results {
+      display: none;
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--text-muted);
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* ── Landing layout ── */
+    #landing {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; align-items:baseline; gap:10px;">
+    <div class="logo">CSV<span>ify</span></div>
+    <a href="https://telep.io" target="_blank" rel="noopener" style="font-size:0.75rem; color: var(--text-muted); text-decoration: none; transition: color 0.15s;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'">by Telep IO</a>
+  </div>
+  <div class="header-meta">Drop a CSV. See it instantly.</div>
+</header>
+
+<!-- Toolbar (shown after load) -->
+<div id="toolbar">
+  <div class="toolbar-left">
+    <div class="file-badge">
+      <span class="dot"></span>
+      <span id="filename-label">file.csv</span>
+    </div>
+    <span class="stats" id="stats-label"></span>
+  </div>
+  <div class="toolbar-right">
+    <input id="search" type="text" placeholder="Search all columns..." />
+    <button class="btn-ghost" id="clear-btn">Clear</button>
+  </div>
+</div>
+
+<!-- Landing / drop zone -->
+<div id="landing">
+  <div id="dropzone">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+    <h2>Drop your CSV here</h2>
+    <p>or click to browse your files</p>
+    <button class="btn" id="browse-btn">Choose File</button>
+    <input type="file" id="file-input" accept=".csv,text/csv" />
+  </div>
+</div>
+
+<!-- Sticky bottom scrollbar -->
+<div id="bottom-scrollbar">
+  <div id="scroll-inner"></div>
+</div>
+
+<!-- Table -->
+<div id="table-container">
+  <div class="table-scroll">
+    <table id="csv-table">
+      <thead id="csv-thead"></thead>
+      <tbody id="csv-tbody"></tbody>
+    </table>
+    <div id="no-results">No matching rows found.</div>
+  </div>
+</div>
+
+<script>
+  // ── Elements ──
+  const dropzone      = document.getElementById('dropzone');
+  const fileInput     = document.getElementById('file-input');
+  const browseBtn     = document.getElementById('browse-btn');
+  const landing       = document.getElementById('landing');
+  const toolbar       = document.getElementById('toolbar');
+  const tableContainer = document.getElementById('table-container');
+  const thead         = document.getElementById('csv-thead');
+  const tbody         = document.getElementById('csv-tbody');
+  const searchInput   = document.getElementById('search');
+  const clearBtn      = document.getElementById('clear-btn');
+  const filenameLabel = document.getElementById('filename-label');
+  const statsLabel    = document.getElementById('stats-label');
+  const noResults       = document.getElementById('no-results');
+  const bottomScrollbar = document.getElementById('bottom-scrollbar');
+  const scrollInner     = document.getElementById('scroll-inner');
+
+  // ── State ──
+  let allRows   = [];   // parsed rows (array of arrays)
+  let headers   = [];
+  let sortCol   = -1;
+  let sortAsc   = true;
+
+  // ── File pick / drop ──
+  browseBtn.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('click', e => { if (e.target !== browseBtn) fileInput.click(); });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadFile(fileInput.files[0]);
+  });
+
+  dropzone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.classList.add('drag-over');
+  });
+
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  // Also support drop on the whole page once a file is loaded
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  clearBtn.addEventListener('click', reset);
+
+  // ── CSV Parser ──
+  // Handles quoted fields, embedded commas, embedded newlines
+  function parseCSV(text) {
+    const rows = [];
+    let i = 0;
+    const n = text.length;
+
+    while (i < n) {
+      const row = [];
+      // parse one row
+      while (i < n) {
+        // skip \r
+        if (text[i] === '\r') { i++; continue; }
+
+        if (text[i] === '"') {
+          // quoted field
+          i++; // skip opening quote
+          let field = '';
+          while (i < n) {
+            if (text[i] === '"') {
+              if (text[i + 1] === '"') { field += '"'; i += 2; }
+              else { i++; break; } // closing quote
+            } else {
+              field += text[i++];
+            }
+          }
+          row.push(field);
+        } else {
+          // unquoted field — read until comma or newline
+          let field = '';
+          while (i < n && text[i] !== ',' && text[i] !== '\n' && text[i] !== '\r') {
+            field += text[i++];
+          }
+          row.push(field.trim());
+        }
+
+        if (i >= n || text[i] === '\n' || text[i] === '\r') break;
+        if (text[i] === ',') i++; // skip comma between fields
+      }
+
+      // advance past newline
+      if (i < n && text[i] === '\r') i++;
+      if (i < n && text[i] === '\n') i++;
+
+      if (row.length > 0 && !(row.length === 1 && row[0] === '')) {
+        rows.push(row);
+      }
+    }
+    return rows;
+  }
+
+  // ── Load ──
+  function loadFile(file) {
+    if (!file.name.endsWith('.csv') && file.type !== 'text/csv') {
+      alert('Please select a CSV file.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => renderCSV(file.name, e.target.result);
+    reader.readAsText(file);
+  }
+
+  function renderCSV(filename, text) {
+    const rows = parseCSV(text);
+    if (rows.length === 0) { alert('The CSV file appears to be empty.'); return; }
+
+    headers = rows[0];
+    allRows = rows.slice(1);
+    sortCol = -1;
+    sortAsc = true;
+
+    filenameLabel.textContent = filename;
+    statsLabel.textContent    = `${allRows.length.toLocaleString()} rows · ${headers.length} columns`;
+
+    // Show UI
+    landing.style.display         = 'none';
+    toolbar.style.display         = 'flex';
+    tableContainer.style.display  = 'block';
+    bottomScrollbar.style.display = 'block';
+    document.body.classList.add('has-scrollbar');
+    searchInput.value             = '';
+
+    buildHeader();
+    renderRows(allRows);
+
+    // Lock in natural column widths so resize (both expand & compress) works from the start
+    requestAnimationFrame(() => {
+      thead.querySelectorAll('th').forEach(th => {
+        const w = th.offsetWidth;
+        th.style.width    = w + 'px';
+        th.style.minWidth = w + 'px';
+      });
+      syncScrollbarWidth();
+    });
+  }
+
+  function buildHeader() {
+    thead.innerHTML = '';
+    const tr = document.createElement('tr');
+
+    // Row number cell
+    const numTh = document.createElement('th');
+    numTh.textContent = '#';
+    numTh.style.cursor = 'default';
+    numTh.style.width = '40px';
+    numTh.style.textAlign = 'right';
+    tr.appendChild(numTh);
+
+    headers.forEach((h, i) => {
+      const th = document.createElement('th');
+      th.style.position = 'relative';
+
+      const label = document.createElement('span');
+      label.textContent = h || `Column ${i + 1}`;
+      th.appendChild(label);
+
+      const icon = document.createElement('em');
+      icon.className = 'sort-icon';
+      icon.textContent = '↕';
+      th.appendChild(icon);
+
+      // Resize handle
+      const handle = document.createElement('div');
+      handle.className = 'resize-handle';
+      handle.addEventListener('mousedown', e => startResize(e, th));
+      th.appendChild(handle);
+
+      th.dataset.col = i;
+      th.addEventListener('click', e => {
+        // Don't sort if we just finished resizing
+        if (th._resized) { th._resized = false; return; }
+        toggleSort(i, th);
+      });
+      tr.appendChild(th);
+    });
+
+    thead.appendChild(tr);
+  }
+
+  function toggleSort(colIdx, th) {
+    if (sortCol === colIdx) {
+      sortAsc = !sortAsc;
+    } else {
+      sortCol = colIdx;
+      sortAsc = true;
+    }
+
+    // Update icons
+    thead.querySelectorAll('th').forEach(t => {
+      t.classList.remove('sort-asc', 'sort-desc');
+      const icon = t.querySelector('.sort-icon');
+      if (icon) icon.textContent = '↕';
+    });
+
+    th.classList.add(sortAsc ? 'sort-asc' : 'sort-desc');
+    th.querySelector('.sort-icon').textContent = sortAsc ? '↑' : '↓';
+
+    const query = searchInput.value.toLowerCase();
+    const filtered = query ? filterRows(allRows, query) : allRows;
+    renderRows(sortRows(filtered));
+  }
+
+  function sortRows(rows) {
+    if (sortCol < 0) return rows;
+    return [...rows].sort((a, b) => {
+      const va = a[sortCol] ?? '';
+      const vb = b[sortCol] ?? '';
+      const na = parseFloat(va), nb = parseFloat(vb);
+      const numeric = !isNaN(na) && !isNaN(nb);
+      let cmp = numeric ? na - nb : va.localeCompare(vb);
+      return sortAsc ? cmp : -cmp;
+    });
+  }
+
+  function filterRows(rows, query) {
+    return rows.filter(row => row.some(cell => (cell ?? '').toLowerCase().includes(query)));
+  }
+
+  function renderRows(rows) {
+    tbody.innerHTML = '';
+    noResults.style.display = 'none';
+
+    if (rows.length === 0) {
+      noResults.style.display = 'block';
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    rows.forEach((row, idx) => {
+      const tr = document.createElement('tr');
+
+      // Row number
+      const numTd = document.createElement('td');
+      numTd.className = 'row-num';
+      numTd.textContent = idx + 1;
+      tr.appendChild(numTd);
+
+      headers.forEach((_, ci) => {
+        const td = document.createElement('td');
+        const val = row[ci] ?? '';
+        td.textContent = val;
+        if (val === '') td.classList.add('empty');
+        tr.appendChild(td);
+      });
+
+      frag.appendChild(tr);
+    });
+
+    tbody.appendChild(frag);
+  }
+
+  // ── Search ──
+  let searchTimer;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const query = searchInput.value.toLowerCase();
+      const filtered = query ? filterRows(allRows, query) : allRows;
+      renderRows(sortRows(filtered));
+    }, 120);
+  });
+
+  // ── Column resize ──
+  let resizeState = null;
+
+  function startResize(e, th) {
+    e.stopPropagation();
+    e.preventDefault();
+
+    const startX    = e.clientX;
+    const startWidth = th.offsetWidth;
+    const handle    = e.target;
+    handle.classList.add('resizing');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    resizeState = { th, startX, startWidth, handle };
+
+    function onMove(e) {
+      const delta = e.clientX - resizeState.startX;
+      const newWidth = Math.max(40, resizeState.startWidth + delta);
+      resizeState.th.style.width    = newWidth + 'px';
+      resizeState.th.style.minWidth = newWidth + 'px';
+      // Mark as resized so click handler won't fire sort
+      resizeState.th._resized = true;
+      requestAnimationFrame(syncScrollbarWidth);
+    }
+
+    function onUp() {
+      handle.classList.remove('resizing');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      resizeState = null;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
+  // ── Sticky bottom scrollbar sync ──
+  const tableScroll = document.querySelector('.table-scroll');
+
+  function syncScrollbarWidth() {
+    scrollInner.style.width = tableScroll.scrollWidth + 'px';
+  }
+
+  let syncLock = false;
+
+  tableScroll.addEventListener('scroll', () => {
+    if (syncLock) return;
+    syncLock = true;
+    bottomScrollbar.scrollLeft = tableScroll.scrollLeft;
+    syncLock = false;
+  });
+
+  bottomScrollbar.addEventListener('scroll', () => {
+    if (syncLock) return;
+    syncLock = true;
+    tableScroll.scrollLeft = bottomScrollbar.scrollLeft;
+    syncLock = false;
+  });
+
+  new ResizeObserver(syncScrollbarWidth).observe(tableScroll);
+
+  // ── Reset ──
+  function reset() {
+    allRows = []; headers = []; sortCol = -1; sortAsc = true;
+    thead.innerHTML = ''; tbody.innerHTML = '';
+    fileInput.value = '';
+    toolbar.style.display         = 'none';
+    tableContainer.style.display  = 'none';
+    bottomScrollbar.style.display = 'none';
+    document.body.classList.remove('has-scrollbar');
+    landing.style.display         = 'flex';
+  }
+</script>
+
+</body>
+</html>
